@@ -11,7 +11,7 @@ kotlin {
 
     jvm()
 
-    androidLibrary {
+    android {
         namespace = "com.emmanueldebrah.padelbuddy.sync"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
@@ -24,7 +24,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.social)
-            implementation(project.dependencies.platform(libs.supabase.bom))
+            api(project.dependencies.platform(libs.supabase.bom))
             api(libs.supabase.auth)
             api(libs.supabase.postgrest)
             implementation(libs.supabase.compose.auth)
