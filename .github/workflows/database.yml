@@ -23,4 +23,4 @@ jobs:
       - name: Run row-level security and consent tests
         run: supabase test db
       - name: Lint database functions
-        run: supabase db lint --level warning --fail-on error
+        run: supabase db lint --schema public,private --level warning --fail-on warning
