@@ -535,6 +535,7 @@ set search_path = ''
 as $$
 declare
   v_format text;
+  v_per_side integer := 2;
   v_taken integer;
 begin
   select m.format into v_format
@@ -542,12 +543,16 @@ begin
   where m.id = new.match_id
   for update;
 
+  if v_format = 'singles' then
+    v_per_side := 1;
+  end if;
+
   select count(*) into v_taken
   from public.match_slots s
   where s.match_id = new.match_id
     and s.team = new.team;
 
-  if v_taken > case v_format when 'singles' then 1 else 2 end then
+  if v_taken > v_per_side then
     raise exception 'team % is full in a % match', new.team, v_format
       using errcode = '23514';
   end if;
@@ -572,6 +577,7 @@ as $$
 declare
   v_submitters integer;
   v_distinct integer;
+  v_status text;
 begin
   -- Serialise per match so concurrent submissions see each other.
   perform 1 from public.matches m where m.id = new.match_id for update;
@@ -586,13 +592,18 @@ begin
     order by e.submitted_by, e.created_at desc, e.id desc
   ) as latest;
 
+  if v_submitters = 0 then
+    v_status := 'none';
+  elsif v_distinct > 1 then
+    v_status := 'disputed';
+  elsif v_submitters = 1 then
+    v_status := 'single';
+  else
+    v_status := 'agreed';
+  end if;
+
   update public.matches m
-     set score_status = case
-           when v_submitters = 0 then 'none'
-           when v_distinct > 1 then 'disputed'
-           when v_submitters = 1 then 'single'
-           else 'agreed'
-         end
+     set score_status = v_status
    where m.id = new.match_id;
   return null;
 end;
