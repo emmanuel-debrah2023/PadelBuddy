@@ -23,7 +23,7 @@ For iOS, open `iosApp/iosApp.xcodeproj` in Xcode.
 
 ## Database
 
-Schema changes live in `supabase/migrations`. There are none yet: the schema waits on the privacy and consent model (PAD-7) and the Social PRD (PAD-6). Dev project ref: `dxfivvuhvbwmtwbkzqeg`.
+Schema changes live in `supabase/migrations`, with pgTAP tests in `supabase/tests`. The Database workflow rebuilds a local stack from migrations and runs them on every change. See the privacy and consent model (ADR-012) for the rules the tests enforce. Dev project ref: `dxfivvuhvbwmtwbkzqeg`.
 
 Rebuild a linked dev project from migrations (this wipes its data):
 
