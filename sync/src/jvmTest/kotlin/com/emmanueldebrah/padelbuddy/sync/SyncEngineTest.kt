@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -25,6 +24,8 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+// Background runners are driven with runCurrent()/advanceTimeBy(): advanceUntilIdle()
+// does not run coroutines in backgroundScope.
 class SyncEngineTest {
 
     private val matchId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -68,13 +69,13 @@ class SyncEngineTest {
         engine.enqueue(match)
         engine.enqueue(slot)
         engine.enqueue(score)
-        advanceUntilIdle()
+        runCurrent()
 
         assertTrue(server.rows.isEmpty(), "nothing is sent while offline")
         assertEquals(3L, engine.pendingCount.first())
 
         online.value = true
-        advanceUntilIdle()
+        runCurrent()
 
         assertEquals(listOf("matches", "match_slots", "score_entries"), server.tables())
         assertEquals(0L, engine.pendingCount.first())
@@ -209,13 +210,13 @@ class SyncEngineTest {
         backgroundScope.launch { engine.runWhenOnline(MutableStateFlow(true)) }
 
         engine.enqueue(score)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1L, engine.pendingCount.first())
         assertEquals(1, server.attempts, "does not hammer the server while signed out")
 
         server.signedIn = true
         engine.requestSync()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(listOf("score_entries"), server.tables())
     }
 
@@ -227,14 +228,14 @@ class SyncEngineTest {
         backgroundScope.launch { engine.runWhenOnline(online) }
 
         engine.enqueue(score)
-        advanceUntilIdle()
+        runCurrent()
         online.value = false
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1L, engine.pendingCount.first())
 
         server.hang = false
         online.value = true
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(listOf("score_entries"), server.tables())
     }
 
