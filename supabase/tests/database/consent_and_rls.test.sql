@@ -177,9 +177,9 @@ select isnt(
   'the recorder can create an invite for a Player X slot'
 );
 
-select is(
-  (select count(*) from public.slot_claims),
-  0::bigint,
+select throws_ok(
+  $$ select count(*) from public.slot_claims $$,
+  '42501', null,
   'invite tokens are not readable through the API'
 );
 
