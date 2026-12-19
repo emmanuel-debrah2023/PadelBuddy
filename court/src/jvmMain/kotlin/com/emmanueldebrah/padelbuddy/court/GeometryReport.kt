@@ -57,8 +57,8 @@ fun main() {
     println("## Best placement for the space behind the glass (doubles)")
     println()
     println(
-        "Heights 1–5 m in 0.5 m steps, either lens. For each limit on setback, the placement that sees the most floor, " +
-            "then the biggest ball at the far end after a far-end crop.",
+        "Heights 1–5 m in 0.5 m steps, either lens. For each limit on setback: all four corners in frame first, " +
+            "then the most floor, then the biggest ball at the far end after a far-end crop.",
     )
     println()
     println("| Space behind the glass | Best mount | Lens | Tilt | Floor seen | All corners | Ball px far: 1080p · full frame · far-end crop |")
@@ -72,7 +72,13 @@ fun main() {
     for (limit in listOf(0.1, 0.5, 1.0, 2.0, 3.0, 5.0)) {
         val best = sweep
             .filter { it.mount.setbackM <= limit + 1e-9 }
-            .maxWith(compareBy<PlacementReport>({ (it.floorVisible * 1000).roundToInt() }, { it.ballPxFarEndCrop }))
+            .maxWith(
+                compareBy<PlacementReport>(
+                    { it.nearCornersVisible && it.farCornersVisible },
+                    { (it.floorVisible * 1000).toInt() },
+                    { it.ballPxFarEndCrop },
+                ),
+            )
         val corners = best.nearCornersVisible && best.farCornersVisible
         println(
             "| up to ${fmt(limit, 1)} m | ${best.mount.name} | ${best.lens.name} | ${fmt(best.pitchDeg, 1)}° | " +
@@ -91,6 +97,6 @@ private fun ballCells(r: PlacementReport) =
 
 private fun yesNo(b: Boolean) = if (b) "Yes" else "No"
 
-private fun pct(v: Double) = "${(v * 100).roundToInt()}%"
+private fun pct(v: Double) = "${fmt(kotlin.math.floor(v * 1000) / 10, 1)}%"
 
 private fun fmt(v: Double, decimals: Int): String = "%.${decimals}f".format(v)
