@@ -1,0 +1,172 @@
+-- Local copy of the social data the signed-in user can see (ADR-010).
+-- Server rows are the source of truth: a refresh replaces groups, members and
+-- profiles, and upserts sessions, matches, slots and scores. Times are epoch
+-- milliseconds.
+
+CREATE TABLE profile (
+  id TEXT NOT NULL PRIMARY KEY,
+  display_name TEXT NOT NULL
+);
+
+CREATE TABLE padel_group (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_by TEXT,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE group_member (
+  group_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  share_stats INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (group_id, user_id)
+);
+
+CREATE INDEX group_member_user ON group_member (user_id);
+
+CREATE TABLE padel_session (
+  id TEXT NOT NULL PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  starts_at INTEGER NOT NULL,
+  duration_minutes INTEGER NOT NULL,
+  time_zone TEXT NOT NULL,
+  recurrence_rule TEXT,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX padel_session_group ON padel_session (group_id);
+
+CREATE TABLE padel_match (
+  id TEXT NOT NULL PRIMARY KEY,
+  group_id TEXT,
+  session_id TEXT,
+  recorded_by TEXT,
+  format TEXT NOT NULL,
+  played_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX padel_match_group ON padel_match (group_id, played_at);
+
+CREATE TABLE match_slot (
+  match_id TEXT NOT NULL,
+  slot_number INTEGER NOT NULL,
+  team INTEGER NOT NULL,
+  user_id TEXT,
+  PRIMARY KEY (match_id, slot_number)
+);
+
+CREATE TABLE score_entry (
+  id TEXT NOT NULL PRIMARY KEY,
+  match_id TEXT NOT NULL,
+  submitted_by TEXT,
+  team1_games TEXT NOT NULL,
+  team2_games TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX score_entry_match ON score_entry (match_id);
+
+CREATE TABLE sync_cursor (
+  table_name TEXT NOT NULL PRIMARY KEY,
+  cursor TEXT NOT NULL
+);
+
+-- Groups
+
+myGroups:
+SELECT g.id, g.name, m.role
+FROM padel_group g
+JOIN group_member m ON m.group_id = g.id AND m.user_id = :userId
+WHERE g.deleted = 0
+ORDER BY g.name COLLATE NOCASE;
+
+myGroup:
+SELECT g.id, g.name, m.role
+FROM padel_group g
+LEFT JOIN group_member m ON m.group_id = g.id AND m.user_id = :userId
+WHERE g.id = :groupId AND g.deleted = 0;
+
+upsertGroup:
+INSERT OR REPLACE INTO padel_group (id, name, created_by, deleted) VALUES (?, ?, ?, ?);
+
+members:
+SELECT m.user_id, coalesce(p.display_name, 'Player') AS display_name, m.role, m.share_stats
+FROM group_member m
+LEFT JOIN profile p ON p.id = m.user_id
+WHERE m.group_id = ?
+ORDER BY display_name COLLATE NOCASE;
+
+upsertMember:
+INSERT OR REPLACE INTO group_member (group_id, user_id, role, share_stats) VALUES (?, ?, ?, ?);
+
+setShareStats:
+UPDATE group_member SET share_stats = :share WHERE group_id = :groupId AND user_id = :userId;
+
+upsertProfile:
+INSERT OR REPLACE INTO profile (id, display_name) VALUES (?, ?);
+
+-- Sessions
+
+sessions:
+SELECT * FROM padel_session WHERE group_id = ? AND deleted = 0 ORDER BY starts_at;
+
+upsertSession:
+INSERT OR REPLACE INTO padel_session (id, group_id, title, starts_at, duration_minutes, time_zone, recurrence_rule, deleted)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Matches
+
+matches:
+SELECT * FROM padel_match WHERE group_id = ? AND deleted = 0 ORDER BY played_at DESC;
+
+slotsForGroup:
+SELECT s.* FROM match_slot s JOIN padel_match m ON m.id = s.match_id WHERE m.group_id = ?;
+
+scoresForGroup:
+SELECT e.* FROM score_entry e JOIN padel_match m ON m.id = e.match_id WHERE m.group_id = ?;
+
+upsertMatch:
+INSERT OR REPLACE INTO padel_match (id, group_id, session_id, recorded_by, format, played_at, deleted)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+upsertSlot:
+INSERT OR REPLACE INTO match_slot (match_id, slot_number, team, user_id) VALUES (?, ?, ?, ?);
+
+upsertScore:
+INSERT OR REPLACE INTO score_entry (id, match_id, submitted_by, team1_games, team2_games, created_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- Refresh and sign-out
+
+cursorFor:
+SELECT cursor FROM sync_cursor WHERE table_name = ?;
+
+setCursor:
+INSERT OR REPLACE INTO sync_cursor (table_name, cursor) VALUES (?, ?);
+
+clearGroups:
+DELETE FROM padel_group;
+
+clearMembers:
+DELETE FROM group_member;
+
+clearProfiles:
+DELETE FROM profile;
+
+clearSessions:
+DELETE FROM padel_session;
+
+clearMatches:
+DELETE FROM padel_match;
+
+clearSlots:
+DELETE FROM match_slot;
+
+clearScores:
+DELETE FROM score_entry;
+
+clearCursors:
+DELETE FROM sync_cursor;

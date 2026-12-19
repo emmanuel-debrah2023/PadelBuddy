@@ -3,7 +3,6 @@ package com.emmanueldebrah.padelbuddy.sync
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOne
-import app.cash.sqldelight.db.SqlDriver
 import com.emmanueldebrah.padelbuddy.sync.db.Outbox
 import com.emmanueldebrah.padelbuddy.sync.db.PadelDatabase
 import kotlin.coroutines.CoroutineContext
@@ -21,15 +20,26 @@ import kotlinx.serialization.json.JsonObject
  * transaction on the same [PadelDatabase], so a crash can't leave one without
  * the other.
  */
-class OutboxStore(driver: SqlDriver, private val ioContext: CoroutineContext) {
-    private val queries = PadelDatabase(driver).outboxQueries
+class OutboxStore(database: PadelDatabase, private val ioContext: CoroutineContext) {
+    private val queries = database.outboxQueries
 
-    suspend fun enqueue(opId: String, write: OutboxWrite, now: Long): Unit = io {
+    suspend fun enqueue(opId: String, write: OutboxWrite, now: Long): Unit = io { enqueueInTransaction(opId, write, now) }
+
+    /**
+     * Queues [write] on the calling thread. Call it inside a transaction on the
+     * same [PadelDatabase] as the local write it belongs to.
+     */
+    fun enqueueInTransaction(opId: String, write: OutboxWrite, now: Long) {
         when (write) {
             is InsertRow -> queries.enqueue(opId, KIND_INSERT, write.table, encode(write.row), null, now)
             is UpdateRow -> queries.enqueue(opId, KIND_UPDATE, write.table, encode(write.changes), encode(write.key), now)
         }
     }
+
+    suspend fun pendingCountNow(): Long = io { queries.pendingCount().executeAsOne() }
+
+    /** Drops every queued write, e.g. on sign-out. */
+    suspend fun clear(): Unit = io { queries.clearAll() }
 
     suspend fun nextPending(): OutboxEntry? = io { queries.nextPending().executeAsOneOrNull()?.toEntry() }
 

@@ -53,3 +53,6 @@ SELECT count(*) FROM outbox WHERE state = 'pending';
 
 failedEntries:
 SELECT * FROM outbox WHERE state = 'failed' ORDER BY seq;
+
+clearAll:
+DELETE FROM outbox;

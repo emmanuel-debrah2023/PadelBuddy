@@ -52,7 +52,7 @@ class SyncEngineTest {
     private fun TestScope.newEngine(server: FakeServer): SyncEngine {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), PadelDatabase.Schema)
         return SyncEngine(
-            store = OutboxStore(driver, EmptyCoroutineContext),
+            store = OutboxStore(PadelDatabase(driver), EmptyCoroutineContext),
             uploader = server,
             retryPolicy = RetryPolicy(random = Random(1)),
             clock = { testScheduler.currentTime },
