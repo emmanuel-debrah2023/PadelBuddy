@@ -34,8 +34,12 @@ data class PlacementReport(
     val ballPxFarCapture: Double,
     /** The same ball after scaling the whole frame to the model input. */
     val ballPxFarModel: Double,
-    /** The same ball after cropping to the court's width in the frame, then scaling to the model input. */
-    val ballPxFarCourtCrop: Double,
+    /**
+     * The same ball when only the far quarter of the court (15 to 20 m) is cropped
+     * out of the capture and fed to the model, scaled down only if that crop is
+     * wider than the model input. A best case for a court-aware crop at the far end.
+     */
+    val ballPxFarEndCrop: Double,
 )
 
 /**
@@ -129,8 +133,9 @@ object PlacementCalculator {
         val ball = Vec3(centre, farY, 1.0)
         val ballCapture = cam.focalPx * BALL_DIAMETER_M / cam.depth(ball)
 
-        // Court-aware crop: the court's horizontal extent in the frame, clamped to it.
-        val corners = listOf(Vec3(left, 0.0, 0.0), Vec3(right, 0.0, 0.0), Vec3(left, COURT_LENGTH_M, 0.0), Vec3(right, COURT_LENGTH_M, 0.0))
+        // Court-aware crop of the far quarter: its horizontal extent in the frame, clamped to it.
+        val cropStartY = COURT_LENGTH_M * 0.75
+        val corners = listOf(Vec3(left, cropStartY, 0.0), Vec3(right, cropStartY, 0.0), Vec3(left, COURT_LENGTH_M, 0.0), Vec3(right, COURT_LENGTH_M, 0.0))
         val xs = corners.mapNotNull { cam.project(it)?.x }
         val frameWidth = resolution.captureWidthPx.toDouble()
         val cropWidth = if (xs.size == corners.size) {
@@ -152,7 +157,7 @@ object PlacementCalculator {
             lateralCmPerPxFar = lateral,
             ballPxFarCapture = ballCapture,
             ballPxFarModel = ballCapture * scale,
-            ballPxFarCourtCrop = ballCapture * cropScale,
+            ballPxFarEndCrop = ballCapture * cropScale,
         )
     }
 }

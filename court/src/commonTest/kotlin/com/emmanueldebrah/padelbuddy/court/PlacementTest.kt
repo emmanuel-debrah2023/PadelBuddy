@@ -100,11 +100,11 @@ class PlacementCalculatorTest {
     }
 
     @Test
-    fun aCourtCropNeverMakesTheBallSmaller() {
+    fun aFarEndCropNeverMakesTheBallSmaller() {
         for (lens in listOf(Lens.MAIN, Lens.ULTRAWIDE)) {
             val r = PlacementCalculator.analyse(mesh, lens, CourtSpec.Doubles)
-            assertTrue(r.ballPxFarCourtCrop >= r.ballPxFarModel - 1e-9)
-            assertTrue(r.ballPxFarCourtCrop <= r.ballPxFarCapture + 1e-9)
+            assertTrue(r.ballPxFarEndCrop >= r.ballPxFarModel - 1e-9)
+            assertTrue(r.ballPxFarEndCrop <= r.ballPxFarCapture + 1e-9)
         }
     }
 

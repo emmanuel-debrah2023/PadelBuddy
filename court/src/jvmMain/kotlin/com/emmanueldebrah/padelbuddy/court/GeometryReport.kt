@@ -24,7 +24,8 @@ fun main() {
             "Video ${res.captureWidthPx}×${res.captureHeightPx} landscape, model input ${res.modelWidthPx} px wide. " +
             "Lens fields of view (horizontal × vertical): " +
             LENSES.joinToString("; ") { "${it.name} ${fmt(it.horizontalFovDeg, 1)}° × ${fmt(it.verticalFovDeg, 1)}°" } +
-            ". Ball ${(PlacementCalculator.BALL_DIAMETER_M * 1000).roundToInt()} mm, measured at the far baseline 1 m up. " +
+            ". Ball ${(PlacementCalculator.BALL_DIAMETER_M * 1000).roundToInt()} mm, measured at the far baseline 1 m up: " +
+            "at full 1080p, with the whole frame scaled to the model input, and with only the far quarter of the court (15–20 m) cropped out and scaled to fit. " +
             "Players blocking each other and glass glare are not modelled.",
     )
 
@@ -34,7 +35,7 @@ fun main() {
         println()
         println(
             "| Mount | Lens | Tilt | Floor seen | Near corners | Far corners | Depth cm/px near · net · far | " +
-                "Lateral cm/px far | Ball px far: 1080p · full frame · court crop |",
+                "Lateral cm/px far | Ball px far: 1080p · full frame · far-end crop |",
         )
         println("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for (mount in NAMED_MOUNTS) for (lens in LENSES) {
@@ -53,24 +54,30 @@ fun main() {
     }
 
     println()
-    println("## Sweep: best placements that see the whole doubles floor")
+    println("## Best placement for the space behind the glass (doubles)")
     println()
-    println("Heights 1–5 m, setbacks 0.1–7 m. Ranked by ball size at the far baseline after a court crop.")
+    println(
+        "Heights 1–5 m in 0.5 m steps, either lens. For each limit on setback, the placement that sees the most floor, " +
+            "then the biggest ball at the far end after a far-end crop.",
+    )
     println()
-    println("| Mount | Lens | Tilt | Floor seen | Ball px far: 1080p · full frame · court crop |")
-    println("| --- | --- | --- | --- | --- |")
+    println("| Space behind the glass | Best mount | Lens | Tilt | Floor seen | All corners | Ball px far: 1080p · full frame · far-end crop |")
+    println("| --- | --- | --- | --- | --- | --- | --- |")
+    val setbacks = listOf(0.1, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 7.0)
     val sweep = buildList {
-        for (h in (2..10).map { it * 0.5 }) for (s in listOf(0.1, 0.5, 1.0, 2.0, 3.0, 5.0, 7.0)) for (lens in LENSES) {
+        for (h in (2..10).map { it * 0.5 }) for (s in setbacks) for (lens in LENSES) {
             add(PlacementCalculator.analyse(Mount("${fmt(h, 1)} m high, ${fmt(s, 1)} m back", h, s), lens, CourtSpec.Doubles, res))
         }
     }
-    val full = sweep.filter { it.floorVisible >= 0.999 && it.nearCornersVisible && it.farCornersVisible }
-    if (full.isEmpty()) {
-        println("| none | | | | |")
-    } else {
-        full.sortedByDescending { it.ballPxFarCourtCrop }.take(8).forEach {
-            println("| ${it.mount.name} | ${it.lens.name} | ${fmt(it.pitchDeg, 1)}° | ${pct(it.floorVisible)} | ${ballCells(it)} |")
-        }
+    for (limit in listOf(0.1, 0.5, 1.0, 2.0, 3.0, 5.0)) {
+        val best = sweep
+            .filter { it.mount.setbackM <= limit + 1e-9 }
+            .maxWith(compareBy<PlacementReport>({ (it.floorVisible * 1000).roundToInt() }, { it.ballPxFarEndCrop }))
+        val corners = best.nearCornersVisible && best.farCornersVisible
+        println(
+            "| up to ${fmt(limit, 1)} m | ${best.mount.name} | ${best.lens.name} | ${fmt(best.pitchDeg, 1)}° | " +
+                "${pct(best.floorVisible)} | ${yesNo(corners)} | ${ballCells(best)} |",
+        )
     }
 }
 
@@ -80,7 +87,7 @@ private fun row(r: PlacementReport): String =
         "${r.lateralCmPerPxFar?.let { fmt(it, 1) } ?: "—"} | ${ballCells(r)} |"
 
 private fun ballCells(r: PlacementReport) =
-    "${fmt(r.ballPxFarCapture, 1)} · ${fmt(r.ballPxFarModel, 1)} · ${fmt(r.ballPxFarCourtCrop, 1)}"
+    "${fmt(r.ballPxFarCapture, 1)} · ${fmt(r.ballPxFarModel, 1)} · ${fmt(r.ballPxFarEndCrop, 1)}"
 
 private fun yesNo(b: Boolean) = if (b) "Yes" else "No"
 
