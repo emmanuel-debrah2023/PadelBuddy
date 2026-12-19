@@ -21,6 +21,10 @@ kotlin {
         }
     }
 
+    compilerOptions {
+        optIn.addAll("kotlin.time.ExperimentalTime", "kotlin.uuid.ExperimentalUuidApi")
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(projects.core)
