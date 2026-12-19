@@ -17,6 +17,15 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :androidApp:assembleDebug jvmTest --stacktrace
+      - name: Camera placement report (PAD-2)
+        run: |
+          ./gradlew -q :court:geometryReport > geometry-report.md
+          cat geometry-report.md >> "$GITHUB_STEP_SUMMARY"
+          cat geometry-report.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geometry-report
+          path: geometry-report.md
 
   # macOS minutes cost more on private repos, so iOS only runs when started by hand.
   ios:

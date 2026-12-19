@@ -35,6 +35,8 @@ plugins {
 include(":androidApp")
 include(":shared")
 include(":core")
+include(":court")
 include(":social")
 include(":sync")
+include(":feature:auth")
 include(":feature:social")

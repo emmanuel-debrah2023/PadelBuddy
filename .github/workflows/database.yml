@@ -1,0 +1,26 @@
+name: Database
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/database.yml']
+  pull_request:
+    paths: ['supabase/**', '.github/workflows/database.yml']
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Start a local Supabase stack
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector
+      - name: Rebuild the database from migrations
+        run: supabase db reset
+      - name: Run row-level security and consent tests
+        run: supabase test db
+      - name: Lint database functions
+        run: supabase db lint --schema public,private --level warning --fail-on warning
