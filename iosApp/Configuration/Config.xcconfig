@@ -1,3 +1,6 @@
 TEAM_ID=
 BUNDLE_ID=com.emmanueldebrah.padelbuddy
 APP_NAME=PadelBuddy
+
+// The shared framework is static, so the app links the system SQLite used by SQLDelight.
+OTHER_LDFLAGS = $(inherited) -lsqlite3
