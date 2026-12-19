@@ -124,10 +124,10 @@ select lives_ok(
 );
 
 select throws_ok(
-  $$ insert into public.match_slots (match_id, slot_number, team, user_id)
-     values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 4, 2, '22222222-2222-4222-8222-222222222222') $$,
+  $$ update public.match_slots set user_id = '22222222-2222-4222-8222-222222222222'
+     where match_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' and slot_number = 4 $$,
   '42501', null,
-  'nobody can put a person into a slot directly'
+  'once a slot exists, only a claim can put a person into it'
 );
 
 select lives_ok(
